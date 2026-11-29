@@ -30,6 +30,7 @@ import type * as lib_ranking from "../lib/ranking.js";
 import type * as lib_steam from "../lib/steam.js";
 import type * as lib_tags from "../lib/tags.js";
 import type * as mcp from "../mcp.js";
+import type * as migrations from "../migrations.js";
 import type * as steam from "../steam.js";
 import type * as sync from "../sync.js";
 import type * as tags from "../tags.js";
@@ -64,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   "lib/steam": typeof lib_steam;
   "lib/tags": typeof lib_tags;
   mcp: typeof mcp;
+  migrations: typeof migrations;
   steam: typeof steam;
   sync: typeof sync;
   tags: typeof tags;

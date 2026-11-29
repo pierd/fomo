@@ -2,15 +2,16 @@ import Google from "@auth/core/providers/google";
 import { Password } from "@convex-dev/auth/providers/Password";
 import { convexAuth } from "@convex-dev/auth/server";
 import type { MutationCtx } from "./_generated/server";
-import { createOrUpdateUser } from "./lib/accounts";
+import { createOrUpdateUser, normalizeEmail } from "./lib/accounts";
 import { toLocale } from "./lib/locales";
 
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   providers: [
     Password({
-      // The sign-up form sends the UI language along.
+      // The email is also the account's login key, so it's stored in
+      // lowercase. The sign-up form sends the UI language along.
       profile(params) {
-        return { email: params.email as string, locale: toLocale(params.locale) };
+        return { email: normalizeEmail(String(params.email)), locale: toLocale(params.locale) };
       },
     }),
     Google({

@@ -14,6 +14,12 @@ import { toLocale } from "./locales";
 // otherwise someone who signed up with another person's email first would
 // keep a way into the account that person now uses.
 
+// Emails are stored and compared in lowercase: people type their address in
+// any case, and Google sends it in lowercase.
+export function normalizeEmail(email: string) {
+  return email.trim().toLowerCase();
+}
+
 export type AuthUserArgs = {
   existingUserId: Id<"users"> | null;
   type: string;
@@ -23,7 +29,7 @@ export type AuthUserArgs = {
 
 export async function createOrUpdateUser(ctx: MutationCtx, args: AuthUserArgs): Promise<Id<"users">> {
   const { existingUserId, provider, profile } = args;
-  const email = typeof profile.email === "string" ? profile.email : undefined;
+  const email = typeof profile.email === "string" ? normalizeEmail(profile.email) : undefined;
 
   if (provider.id === "google") {
     const fields = googleFields(profile);
@@ -62,7 +68,8 @@ export async function createOrUpdateUser(ctx: MutationCtx, args: AuthUserArgs): 
 
 function googleFields(profile: AuthUserArgs["profile"]) {
   const pick = (key: string) => (typeof profile[key] === "string" ? (profile[key] as string) : undefined);
-  return { name: pick("name"), image: pick("image"), email: pick("email") };
+  const email = pick("email");
+  return { name: pick("name"), image: pick("image"), email: email && normalizeEmail(email) };
 }
 
 async function usersWithEmail(ctx: MutationCtx, email: string) {

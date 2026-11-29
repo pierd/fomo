@@ -2,7 +2,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import schema from "./schema";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { createOrUpdateUser } from "./lib/accounts";
 
@@ -125,5 +125,45 @@ describe("accounts", () => {
     });
     await as.mutation(api.admin.setLocale, { locale: "en" });
     expect(await as.query(api.tags.list, {})).toHaveLength(0);
+  });
+});
+
+describe("email case", () => {
+  it("stores and matches emails in lowercase", async () => {
+    const t = convexTest(schema, modules);
+    const { userId } = await passwordUser(t, "Ada@Example.com");
+    expect((await t.run((ctx) => ctx.db.get("users", userId)))?.email).toBe("ada@example.com");
+    const linked = await t.run((ctx) =>
+      createOrUpdateUser(ctx, google({ email: "ADA@example.com", emailVerified: true })),
+    );
+    expect(linked).toBe(userId);
+  });
+
+  it("lowercases existing accounts once, leaving clashes alone", async () => {
+    const t = convexTest(schema, modules);
+    const ids = await t.run(async (ctx) => {
+      const make = async (email: string) => {
+        const userId = await ctx.db.insert("users", { email });
+        await ctx.db.insert("authAccounts", { userId, provider: "password", providerAccountId: email, secret: "x" });
+        return userId;
+      };
+      return {
+        mixed: await make("Kuba@Example.com"),
+        lower: await make("ola@example.com"),
+        clashA: await make("Same@example.com"),
+        clashB: await make("same@example.com"),
+      };
+    });
+    const result = await t.mutation(internal.migrations.lowercaseEmails, {});
+    expect(result).toMatchObject({ changed: 1, skipped: [ids.clashA], done: true });
+    const state = await t.run(async (ctx) => ({
+      users: await ctx.db.query("users").collect(),
+      logins: await ctx.db.query("authAccounts").collect(),
+    }));
+    const emailOf = (id: Id<"users">) => state.users.find((u) => u._id === id)?.email;
+    const loginOf = (id: Id<"users">) => state.logins.find((a) => a.userId === id)?.providerAccountId;
+    expect([emailOf(ids.mixed), loginOf(ids.mixed)]).toEqual(["kuba@example.com", "kuba@example.com"]);
+    expect([emailOf(ids.clashA), loginOf(ids.clashA)]).toEqual(["Same@example.com", "Same@example.com"]);
+    expect(emailOf(ids.lower)).toBe("ola@example.com");
   });
 });
