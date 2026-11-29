@@ -1,6 +1,8 @@
+import Google from "@auth/core/providers/google";
 import { Password } from "@convex-dev/auth/providers/Password";
 import { convexAuth } from "@convex-dev/auth/server";
-import { internal } from "./_generated/api";
+import type { MutationCtx } from "./_generated/server";
+import { createOrUpdateUser } from "./lib/accounts";
 import { toLocale } from "./lib/locales";
 
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
@@ -11,12 +13,21 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
         return { email: params.email as string, locale: toLocale(params.locale) };
       },
     }),
+    Google({
+      // Only trust the email for linking when Google says it's verified.
+      profile(google) {
+        return {
+          id: google.sub,
+          name: google.name ?? undefined,
+          image: google.picture ?? undefined,
+          email: google.email ?? undefined,
+          emailVerified: google.email_verified === true,
+        };
+      },
+    }),
   ],
   callbacks: {
-    // Every account starts with a few tags to pick from.
-    async afterUserCreatedOrUpdated(ctx, { userId, existingUserId }) {
-      if (existingUserId !== null) return;
-      await ctx.runMutation(internal.tags.seedDefaults, { userId });
-    },
+    // See lib/accounts.ts: links Google sign-ins to password accounts.
+    createOrUpdateUser: (ctx, args) => createOrUpdateUser(ctx as unknown as MutationCtx, args),
   },
 });

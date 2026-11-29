@@ -17,6 +17,7 @@ import type * as duels from "../duels.js";
 import type * as http from "../http.js";
 import type * as imports from "../imports.js";
 import type * as items from "../items.js";
+import type * as lib_accounts from "../lib/accounts.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_batch from "../lib/batch.js";
 import type * as lib_covers from "../lib/covers.js";
@@ -50,6 +51,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   imports: typeof imports;
   items: typeof items;
+  "lib/accounts": typeof lib_accounts;
   "lib/auth": typeof lib_auth;
   "lib/batch": typeof lib_batch;
   "lib/covers": typeof lib_covers;

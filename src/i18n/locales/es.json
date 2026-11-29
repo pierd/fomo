@@ -29,8 +29,10 @@
     "signUp": "Crear cuenta",
     "signUpInstead": "¿Aún no tienes cuenta? Regístrate",
     "signInInstead": "¿Ya tienes cuenta? Inicia sesión",
-    "signInFailed": "No se pudo iniciar sesión. Revisa tu correo y tu contraseña.",
-    "signUpFailed": "No se pudo crear la cuenta. Si ya te registraste antes, inicia sesión."
+    "signInFailed": "No se pudo iniciar sesión. Revisa tu correo y tu contraseña, o continúa con Google si es como entraste antes.",
+    "signUpFailed": "No se pudo crear la cuenta. Si ya te registraste antes, inicia sesión con tu contraseña o con Google.",
+    "google": "Continuar con Google",
+    "or": "o"
   },
   "ai": {
     "lockedHint": "Las funciones de IA están bloqueadas para tu cuenta. Pide a un administrador que las desbloquee."

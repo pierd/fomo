@@ -29,8 +29,10 @@
     "signUp": "Załóż konto",
     "signUpInstead": "Nie masz konta? Zarejestruj się",
     "signInInstead": "Masz już konto? Zaloguj się",
-    "signInFailed": "Nie udało się zalogować. Sprawdź e-mail i hasło.",
-    "signUpFailed": "Nie udało się założyć konta. Jeśli masz już konto, zaloguj się."
+    "signInFailed": "Nie udało się zalogować. Sprawdź e-mail i hasło albo zaloguj się przez Google.",
+    "signUpFailed": "Nie udało się założyć konta. Jeśli masz już konto, zaloguj się hasłem albo przez Google.",
+    "google": "Kontynuuj z Google",
+    "or": "lub"
   },
   "ai": {
     "lockedHint": "Funkcje AI są zablokowane na Twoim koncie. Poproś administratora o odblokowanie."

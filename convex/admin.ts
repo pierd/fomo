@@ -4,6 +4,8 @@ import type { MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { canUseAi, isAdmin, requireAdmin, requireUserId } from "./lib/auth";
 import { localeValidator } from "./lib/locales";
+import { defaultTags } from "./lib/tags";
+import { ensureTags } from "./tags";
 
 export const me = query({
   args: {},
@@ -24,7 +26,17 @@ export const setLocale = mutation({
   args: { locale: localeValidator },
   handler: async (ctx, { locale }) => {
     const userId = await requireUserId(ctx);
+    const user = await ctx.db.get("users", userId);
     await ctx.db.patch("users", userId, { locale });
+    // A Google sign-up starts without a language; its default tags come in
+    // that language once the app reports it (see lib/accounts.ts).
+    if (user !== null && user.locale === undefined) {
+      const anyTag = await ctx.db
+        .query("tags")
+        .withIndex("by_userId_and_name", (q) => q.eq("userId", userId))
+        .first();
+      if (anyTag === null) await ensureTags(ctx, userId, defaultTags(locale));
+    }
     return null;
   },
 });

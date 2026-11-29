@@ -1,9 +1,9 @@
-import { internalMutation, mutation, query } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { requireUserId } from "./lib/auth";
-import { defaultTags, normalizeTag } from "./lib/tags";
+import { normalizeTag } from "./lib/tags";
 import { fail } from "./lib/errors";
 
 
@@ -35,15 +35,6 @@ export async function ensureTags(ctx: MutationCtx, userId: Id<"users">, names: s
   }
   return ids;
 }
-
-export const seedDefaults = internalMutation({
-  args: { userId: v.id("users") },
-  handler: async (ctx, { userId }) => {
-    const user = await ctx.db.get("users", userId);
-    await ensureTags(ctx, userId, defaultTags(user?.locale ?? "en"));
-    return null;
-  },
-});
 
 export const rename = mutation({
   args: { tagId: v.id("tags"), name: v.string() },

@@ -29,8 +29,10 @@
     "signUp": "Create account",
     "signUpInstead": "No account yet? Sign up",
     "signInInstead": "Have an account? Sign in",
-    "signInFailed": "Couldn't sign in. Check your email and password.",
-    "signUpFailed": "Couldn't create the account. If you've signed up before, sign in instead."
+    "signInFailed": "Couldn't sign in. Check your email and password, or continue with Google if that's how you signed in before.",
+    "signUpFailed": "Couldn't create the account. If you've signed up before, sign in instead, with your password or with Google.",
+    "google": "Continue with Google",
+    "or": "or"
   },
   "ai": {
     "lockedHint": "AI features are locked for your account. Ask an admin to unlock them."
