@@ -23,6 +23,9 @@ const opValidator = v.union(
     tagIds: v.array(v.string()),
     importFrom: v.array(v.string()),
     participantIds: v.array(v.string()),
+    seriesId: v.optional(v.string()),
+    heat: v.optional(v.number()),
+    final: v.optional(v.boolean()),
   }),
   v.object({
     kind: v.literal("answer"),
@@ -170,6 +173,9 @@ async function create(ctx: MutationCtx, userId: Id<"users">, op: Extract<Op, { k
     importFrom: sources.flatMap((t) => (t ? [t._id] : [])),
     participantIds,
     clientId: op.clientId,
+    seriesId: op.seriesId,
+    heat: op.heat,
+    final: op.final,
   });
 }
 

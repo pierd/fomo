@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { requireUserId } from "./lib/auth";
 import { buildRanking, MAX_PARTICIPANTS, mergeImported, type Comparison } from "./lib/ranking";
+import { nextHeat } from "./lib/series";
 import { resultValidator } from "./schema";
 import { fail } from "./lib/errors";
 
@@ -68,6 +69,9 @@ export const list = query({
           tagIds: t.tagIds,
           top,
           clientId: t.clientId,
+          seriesId: t.seriesId,
+          heat: t.heat,
+          final: t.final,
         };
       }),
     );
@@ -82,7 +86,7 @@ export const get = query({
     const items = await Promise.all(
       t.participantIds.map(async (id) => {
         const item = await ctx.db.get("items", id);
-        if (item === null) return null;
+        if (item === null || !inPlay(t, item)) return null;
         return {
           _id: item._id,
           title: item.title,
@@ -106,6 +110,30 @@ export const get = query({
         clientId: c.clientId,
       })),
     };
+  },
+});
+
+// The heats and final of a series, to tell what comes next.
+export const series = query({
+  args: { seriesId: v.string() },
+  handler: async (ctx, { seriesId }) => {
+    const userId = await requireUserId(ctx);
+    const ts = await ctx.db
+      .query("tournaments")
+      .withIndex("by_userId_and_seriesId", (q) => q.eq("userId", userId).eq("seriesId", seriesId))
+      .take(100);
+    return ts.map((t) => ({
+      _id: t._id,
+      clientId: t.clientId,
+      name: t.name,
+      tagIds: t.tagIds,
+      heat: t.heat,
+      final: t.final,
+      status: t.status,
+      participantIds: t.participantIds,
+      standings: t.standings,
+      importedFrom: t.importedFrom,
+    }));
   },
 });
 
@@ -134,7 +162,17 @@ export const create = mutation({
     const name =
       args.name?.trim() ||
       `${tagNames.filter(Boolean).join(" + ") || "Everything"} · ${new Date().toISOString().slice(0, 10)}`;
-    return await insertTournament(ctx, userId, { ...args, name, participantIds: participants.map((p) => p._id) });
+    const ids = participants.map((p) => p._id);
+    if (ids.length <= MAX_PARTICIPANTS) return await insertTournament(ctx, userId, { ...args, name, participantIds: ids });
+    // Too many for one: this is heat 1, the rest play later (convex/lib/series.ts).
+    const seriesId = Math.random().toString(36).slice(2, 14);
+    return await insertTournament(ctx, userId, {
+      ...args,
+      name,
+      participantIds: nextHeat(ids, seriesId),
+      seriesId,
+      heat: 1,
+    });
   },
 });
 
@@ -148,8 +186,20 @@ export async function insertTournament(
     importFrom: Id<"tournaments">[];
     participantIds: Id<"items">[];
     clientId?: string;
+    seriesId?: string;
+    heat?: number;
+    final?: boolean;
   },
 ) {
+  if (args.seriesId !== undefined) {
+    // Started twice (two devices, or offline and online): keep the first.
+    const same = await ctx.db
+      .query("tournaments")
+      .withIndex("by_userId_and_seriesId", (q) => q.eq("userId", userId).eq("seriesId", args.seriesId))
+      .take(100);
+    const twin = same.find((t) => (args.final ? t.final === true : !t.final && t.heat === args.heat));
+    if (twin) return twin._id;
+  }
   const ids = args.participantIds;
   if (ids.length < 2) fail("needTwoItems");
   if (ids.length > MAX_PARTICIPANTS) fail("tooManyItems", { count: ids.length, max: MAX_PARTICIPANTS });
@@ -164,6 +214,9 @@ export async function insertTournament(
     conflictCount: conflicts,
     status: "active",
     clientId: args.clientId,
+    seriesId: args.seriesId,
+    heat: args.final ? undefined : args.heat,
+    final: args.final || undefined,
   });
   for (const c of accepted) {
     await ctx.db.insert("comparisons", { tournamentId, a: c.a, b: c.b, result: c.result, imported: true });
@@ -172,10 +225,22 @@ export async function insertTournament(
   return tournamentId;
 }
 
-// Participants that still exist (items can be hard-deleted mid-tournament).
+// Discarding an item takes it out of the tournaments still being played; a
+// finished one keeps its standing.
+function inPlay(t: Doc<"tournaments">, item: Doc<"items">) {
+  return t.status !== "active" || item.status !== "discarded";
+}
+
+// Participants still taking part (items can also be hard-deleted mid-tournament).
+// Same rule as tournaments.get, which the device plays from.
 export async function liveParticipants(ctx: QueryCtx, t: Doc<"tournaments">) {
-  const exists = await Promise.all(t.participantIds.map(async (id) => (await ctx.db.get("items", id)) !== null));
-  return t.participantIds.filter((_, i) => exists[i]);
+  const live = await Promise.all(
+    t.participantIds.map(async (id) => {
+      const item = await ctx.db.get("items", id);
+      return item !== null && inPlay(t, item);
+    }),
+  );
+  return t.participantIds.filter((_, i) => live[i]);
 }
 
 // Takes what the caller has already read: both lists can be long.

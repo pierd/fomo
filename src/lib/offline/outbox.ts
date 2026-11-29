@@ -27,8 +27,8 @@ export const isLocalId = (id: string) => id.startsWith(LOCAL_PREFIX);
 
 export const toServer = (op: Op): ServerOp => {
   if (op.kind !== "create") return op;
-  const { clientId, kind, name, tagIds, importFrom, participantIds } = op;
-  return { clientId, kind, name, tagIds, importFrom, participantIds };
+  const { clientId, kind, name, tagIds, importFrom, participantIds, seriesId, heat, final } = op;
+  return { clientId, kind, name, tagIds, importFrom, participantIds, seriesId, heat, final };
 };
 
 // Starting a tournament can be a lot of writes: it gets a batch of its own.

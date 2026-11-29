@@ -228,3 +228,91 @@ describe("outbox", () => {
     expect(answersWithLocal(pool, [{ kind: "undoDuel", clientId: "v", target: x.clientId }])).toEqual([]);
   });
 });
+
+describe("series", () => {
+  async function many(count: number) {
+    const t = convexTest(schema, modules);
+    const userId = await t.run((ctx) => ctx.db.insert("users", { email: "a@example.com" }));
+    const as = t.withIdentity({ subject: `${userId}|x` });
+    const ids = await t.run(async (ctx) => {
+      const out: Id<"items">[] = [];
+      for (let i = 0; i < count; i++) {
+        out.push(
+          await ctx.db.insert("items", {
+            userId,
+            title: `Item ${i}`,
+            tagIds: [],
+            durationMode: "unset",
+            status: "active",
+            addedAt: i,
+          }),
+        );
+      }
+      return out;
+    });
+    return { t, as, ids, push: (ops: Op[]) => as.mutation(api.sync.push, { ops: ops.map(toServer) }) };
+  }
+
+  it("starts heat 1 when there are too many items, and each heat only once", async () => {
+    const { as, ids, push } = await many(320);
+    const tid = await as.mutation(api.tournaments.create, { tagIds: [], importFrom: [] });
+    const heat1 = (await as.query(api.tournaments.get, { tournamentId: tid })).tournament;
+    expect(heat1.heat).toBe(1);
+    expect(heat1.final).toBeUndefined();
+    expect(heat1.participantIds).toHaveLength(160);
+    const seriesId = heat1.seriesId!;
+
+    const rest = ids.filter((id) => !heat1.participantIds.includes(id));
+    const heat2 = (clientId: string): Op => ({
+      kind: "create",
+      clientId,
+      name: heat1.name,
+      tagIds: [],
+      importFrom: [],
+      participantIds: rest,
+      seriesId,
+      heat: 2,
+      at: 0,
+      imported: [],
+      conflicts: 0,
+    });
+    const first = await push([heat2("local-a")]);
+    // Started again on another device: the same heat.
+    const again = await push([heat2("local-b")]);
+    expect(again.created[0].tournamentId).toBe(first.created[0].tournamentId);
+    const series = await as.query(api.tournaments.series, { seriesId });
+    expect(series.map((s) => s.heat).sort()).toEqual([1, 2]);
+    expect((await as.query(api.tournaments.list, {})).map((x) => x.heat).sort()).toEqual([1, 2]);
+  });
+
+  it("drops a discarded item from tournaments still being played", async () => {
+    const { as, ids } = await many(5);
+    const tid = await as.mutation(api.tournaments.create, { tagIds: [], importFrom: [] });
+    await as.mutation(api.tournaments.record, { tournamentId: tid, a: ids[0], b: ids[1], result: "a" });
+    await as.mutation(api.items.setStatus, { itemId: ids[0], status: "discarded" });
+    const data = await as.query(api.tournaments.get, { tournamentId: tid });
+    expect(data.items.map((i) => i._id)).not.toContain(ids[0]);
+    await expect(
+      as.mutation(api.tournaments.record, { tournamentId: tid, a: ids[0], b: ids[2], result: "a" }),
+    ).rejects.toThrow(/notFound/);
+
+    // Played to the end without it; discarding the winner later keeps the standing.
+    for (let guard = 0; guard < 50; guard++) {
+      const now = await as.query(api.tournaments.get, { tournamentId: tid });
+      if (now.tournament.status === "completed") break;
+      const pair = buildRanking(now.items.map((i) => i._id), now.comparisons).nextPair(guard)!;
+      await as.mutation(api.tournaments.record, {
+        tournamentId: tid,
+        a: pair[0],
+        b: pair[1],
+        result: ids.indexOf(pair[0]) < ids.indexOf(pair[1]) ? "a" : "b",
+      });
+    }
+    const done = await as.query(api.tournaments.get, { tournamentId: tid });
+    expect(done.tournament.standings![0].itemId).toBe(ids[1]);
+    await as.mutation(api.items.setStatus, { itemId: ids[1], status: "discarded" });
+    const after = await as.query(api.tournaments.get, { tournamentId: tid });
+    expect(after.items.map((i) => i._id)).toContain(ids[1]);
+    expect(after.tournament.standings![0].itemId).toBe(ids[1]);
+  });
+});

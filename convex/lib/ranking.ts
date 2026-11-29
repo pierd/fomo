@@ -14,7 +14,9 @@ export type Relation = "above" | "below" | "equal" | "unknown";
 // How many items the final standing fully orders.
 export const TOP_K = 4;
 
-export const MAX_PARTICIPANTS = 1000;
+// Per tournament: more items are played in heats (see series.ts), so each one
+// can be finished in a sitting.
+export const MAX_PARTICIPANTS = 300;
 
 export class Ranking<Id extends string = string> {
   readonly ids: Id[];

@@ -2,13 +2,14 @@ import { useMemo, useState } from "react";
 import { useConvexAuth, useQuery } from "convex/react";
 import { Swords, Trophy } from "lucide-react";
 import { MAX_PARTICIPANTS } from "../../convex/lib/ranking";
+import { heatPlan, nextHeat } from "../../convex/lib/series";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { Item, Tag } from "../lib/types";
 import { useTranslation } from "react-i18next";
-import { errorMessage, formatDate } from "../lib/format";
+import { errorMessage, formatDate, tournamentName } from "../lib/format";
 import { cacheKey, useCachedQuery, useOffline, useOnlineMutation, useOutbox } from "../lib/offline/context";
-import { newLocalId } from "../lib/offline/outbox";
+import { newId, newLocalId } from "../lib/offline/outbox";
 import { listWithLocal, participants, playTournament, previewLocal, type TournamentData } from "../lib/offline/overlay";
 import { navigate } from "../lib/router";
 
@@ -58,7 +59,7 @@ export function TournamentsPage({ tags, items }: { tags: Tag[]; items: Item[] })
             <li key={tour._id}>
               <a href={`#/tournaments/${tour._id}`} className="card block p-4 transition-colors hover:border-accent">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h3 className="font-semibold">{tour.name}</h3>
+                  <h3 className="font-semibold">{tournamentName(tour)}</h3>
                   <span className="text-xs text-muted">
                     {formatDate(tour._creationTime)} · {t("count.item", { count: tour.participantCount })}
                     {tour.tagIds.length > 0 && <> · {tour.tagIds.map((id) => tagName.get(id) ?? "?").join(" + ")}</>}
@@ -128,12 +129,13 @@ function NewTournament({
   const preview = local
     ? { participantCount: local.ids.length, imported: local.accepted.length, conflicts: local.conflicts }
     : counted;
+  const plan = preview && preview.participantCount > MAX_PARTICIPANTS ? heatPlan(preview.participantCount) : null;
   const startOffline = () => {
-    const { ids, accepted, conflicts } = startLocally();
-    if (ids.length > MAX_PARTICIPANTS) {
-      setError(t("errors.tooManyItems", { count: ids.length, max: MAX_PARTICIPANTS }));
-      return;
-    }
+    const all = startLocally().ids;
+    // Too many for one: this is heat 1 of a series, as on the server.
+    const seriesId = all.length > MAX_PARTICIPANTS ? newId() : undefined;
+    const ids = seriesId ? nextHeat(all, seriesId) : all;
+    const { accepted, conflicts } = previewLocal(ids, usableSources.flatMap((id) => savedData(id) ?? []));
     const tagNames = tagIds.flatMap((id) => tags.find((tag) => tag._id === id)?.name ?? []);
     const clientId = newLocalId();
     outbox.add({
@@ -143,6 +145,8 @@ function NewTournament({
       tagIds,
       importFrom: usableSources,
       participantIds: ids,
+      seriesId,
+      heat: seriesId ? 1 : undefined,
       at: Date.now(),
       imported: accepted,
       conflicts,
@@ -225,6 +229,12 @@ function NewTournament({
         ) : (
           <>
             {t("tournaments.willTakePart", { count: preview.participantCount })}
+            {plan && (
+              <>
+                {" "}
+                {t("series.willBeHeats", { count: plan.heats, size: plan.size })}
+              </>
+            )}
             {importFrom.length > 0 && (
               <>
                 {" "}

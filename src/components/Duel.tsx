@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Clock, Equal, Undo2 } from "lucide-react";
+import { Clock, Equal, Trash2, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Result } from "../../convex/lib/ranking";
 import { formatMinutes } from "../lib/format";
@@ -18,11 +18,14 @@ export function Duel({
   b,
   onAnswer: give,
   onUndo,
+  onDiscard,
 }: {
   a: Contestant;
   b: Contestant;
   onAnswer: (result: Result) => void;
   onUndo?: () => void;
+  // Given: each side can be discarded instead of answering.
+  onDiscard?: (side: "a" | "b") => void;
 }) {
   const { t } = useTranslation();
   // Answers count at once: the second half of a double click would land on
@@ -66,6 +69,20 @@ export function Duel({
         </div>
         <Contender item={b} onPick={() => onAnswer("b")} hint="→" />
       </div>
+      {onDiscard && (
+        <div className="-mt-2 grid grid-cols-[1fr_3rem_1fr] gap-2 sm:gap-4">
+          {(["a", "b"] as const).map((side) => (
+            <button
+              key={side}
+              className={`btn btn-ghost justify-self-center text-xs text-muted ${side === "b" ? "col-start-3" : ""}`}
+              onClick={() => onDiscard(side)}
+              title={t("play.discardHint")}
+            >
+              <Trash2 size={13} /> {t("play.discard")}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex items-center justify-center gap-3 text-xs text-muted">
         <button className="btn btn-ghost text-xs" onClick={onUndo} disabled={!onUndo}>
           <Undo2 size={14} /> {t("play.undo")}

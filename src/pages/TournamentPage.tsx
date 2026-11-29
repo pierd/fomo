@@ -1,15 +1,24 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, Trash2, Trophy, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, Layers, Swords, Trash2, Trophy, Undo2 } from "lucide-react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { buildBracket, buildRanking, hashString, type Bracket, type Result } from "../../convex/lib/ranking";
+import { seriesNext } from "../../convex/lib/series";
 import { useTranslation } from "react-i18next";
-import { errorMessage, formatDate } from "../lib/format";
+import { errorMessage, formatDate, tournamentName } from "../lib/format";
 import type { Item } from "../lib/types";
-import { useCachedQuery, useOffline, useOnlineMutation, useOutbox } from "../lib/offline/context";
-import { isLocalId, newId, type CreateOp } from "../lib/offline/outbox";
-import { localTournament, playTournament } from "../lib/offline/overlay";
+import { cacheKey, useCachedQuery, useOffline, useOnlineMutation, useOutbox } from "../lib/offline/context";
+import { isLocalId, newId, newLocalId, type CreateOp } from "../lib/offline/outbox";
+import {
+  localTournament,
+  participants,
+  playTournament,
+  previewLocal,
+  seriesWithLocal,
+  type SeriesData,
+  type TournamentData,
+} from "../lib/offline/overlay";
 import { navigate } from "../lib/router";
 import { Cover } from "../components/Cover";
 import { Duel } from "../components/Duel";
@@ -31,7 +40,7 @@ export function TournamentPage({ tournamentId, items }: { tournamentId: string; 
   );
   const base = useMemo(() => (create ? localTournament(create, items) : saved), [create, items, saved]);
   const data = useMemo(() => base && playTournament(base, ops, id), [base, ops, id]);
-  if (data) return <TournamentView data={data} unsynced={create !== undefined} />;
+  if (data) return <TournamentView data={data} unsynced={create !== undefined} items={items} />;
   return (
     <p className="text-muted">
       {isLocalId(id) ? t("errors.notFound") : offline ? t("offline.notSaved") : t("common.loading")}
@@ -39,12 +48,14 @@ export function TournamentPage({ tournamentId, items }: { tournamentId: string; 
   );
 }
 
-function TournamentView({ data, unsynced }: { data: Data; unsynced: boolean }) {
+function TournamentView({ data, unsynced, items: all }: { data: Data; unsynced: boolean; items: Item[] }) {
   const { t } = useTranslation();
   const { tournament, items, comparisons } = data;
   const { outbox, offline } = useOffline();
   const remove = useOnlineMutation(api.tournaments.remove);
+  const setStatus = useOnlineMutation(api.items.setStatus);
   const [error, setError] = useState<string | null>(null);
+  const [discarded, setDiscarded] = useState<TItem | null>(null);
 
   const byId = useMemo(() => new Map(items.map((i) => [i._id, i])), [items]);
   const ranking = useMemo(
@@ -71,6 +82,19 @@ function TournamentView({ data, unsynced }: { data: Data; unsynced: boolean }) {
       at: Date.now(),
     });
   };
+  // Not interested any more: it leaves every tournament still being played.
+  const discard = (item: TItem) => {
+    setError(null);
+    setStatus({ itemId: item._id, status: "discarded" })
+      .then(() => setDiscarded(item))
+      .catch((e) => setError(errorMessage(e)));
+  };
+  const restore = (item: TItem) => {
+    setDiscarded(null);
+    setStatus({ itemId: item._id, status: "active" }).catch((e) => setError(errorMessage(e)));
+  };
+  const series = tournament.seriesId ? <SeriesPanel data={data} items={all} /> : null;
+
   const last = comparisons.at(-1);
   const canUndo = last !== undefined && !last.imported;
   const doUndo = () => {
@@ -90,7 +114,7 @@ function TournamentView({ data, unsynced }: { data: Data; unsynced: boolean }) {
           <ArrowLeft size={14} /> {t("nav.tournaments")}
         </a>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
-          <h1 className="text-2xl font-bold">{tournament.name}</h1>
+          <h1 className="text-2xl font-bold">{tournamentName(tournament)}</h1>
           <span className="text-sm text-muted">
             {t("count.item", { count: items.length })} · {t("count.answer", { count: asked })}
             {tournament.importedCount > 0 && <> · {t("count.importedResult", { count: tournament.importedCount })}</>}
@@ -122,10 +146,23 @@ function TournamentView({ data, unsynced }: { data: Data; unsynced: boolean }) {
             b={byId.get(pair[1])!}
             onAnswer={answer}
             onUndo={canUndo ? doUndo : undefined}
+            onDiscard={offline ? undefined : (side) => discard(byId.get(pair[side === "a" ? 0 : 1])!)}
           />
+          {discarded && (
+            <p className="text-center text-sm text-muted">
+              {t("play.discarded", { title: discarded.title })}{" "}
+              <button className="font-medium text-accent hover:underline" onClick={() => restore(discarded)}>
+                {t("play.undo")}
+              </button>
+            </p>
+          )}
+          {series}
         </div>
       ) : (
-        <Results data={data} byId={byId} ranking={ranking} onUndo={canUndo ? doUndo : undefined} />
+        <>
+          {series}
+          <Results data={data} byId={byId} ranking={ranking} onUndo={canUndo ? doUndo : undefined} />
+        </>
       )}
 
       <div className="border-t border-line pt-4">
@@ -144,6 +181,105 @@ function TournamentView({ data, unsynced }: { data: Data; unsynced: boolean }) {
         </button>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </div>
+    </div>
+  );
+}
+
+// Where this heat or final stands in its series, and what to start next.
+function SeriesPanel({ data, items }: { data: Data; items: Item[] }) {
+  const saved = useCachedQuery(api.tournaments.series, { seriesId: data.tournament.seriesId! });
+  return saved === undefined ? null : <SeriesSteps data={data} items={items} saved={saved} />;
+}
+
+function SeriesSteps({ data, items, saved }: { data: Data; items: Item[]; saved: SeriesData }) {
+  const { t } = useTranslation();
+  const { tournament } = data;
+  const seriesId = tournament.seriesId!;
+  const { cache, outbox } = useOffline();
+  const { ops } = useOutbox();
+
+  // Each tournament as it stands on this device, when it knows it.
+  const play = (id: string): TournamentData | undefined => {
+    if (id === tournament._id) return data;
+    const made = ops.find((op): op is CreateOp => op.kind === "create" && op.clientId === id);
+    const base = made
+      ? localTournament(made, items)
+      : (cache.get(cacheKey(api.tournaments.get, { tournamentId: id as Id<"tournaments"> })) as TournamentData | undefined);
+    return base && playTournament(base, ops, id);
+  };
+  const series = seriesWithLocal(saved, seriesId, ops, play);
+  const heats = series.filter((s) => !s.final).sort((a, b) => (a.heat ?? 0) - (b.heat ?? 0));
+  const final = series.find((s) => s.final);
+  const next = seriesNext(heats, final !== undefined, participants(items, tournament.tagIds), seriesId);
+  const unfinished = heats.filter((h) => h.status !== "completed").length;
+
+  const start = () => {
+    if (next.kind !== "heat" && next.kind !== "final") return;
+    // Earlier results carry over: the final knows every heat's order.
+    const first = heats[0]?.importedFrom ?? [];
+    const importFrom = next.kind === "final" ? [...first, ...heats.map((h) => h._id)] : first;
+    const sources = importFrom.flatMap((id) => play(id) ?? []);
+    const { accepted, conflicts } = previewLocal(next.participantIds, sources);
+    const clientId = newLocalId();
+    outbox.add({
+      kind: "create",
+      clientId,
+      name: tournament.name,
+      tagIds: tournament.tagIds,
+      importFrom,
+      participantIds: next.participantIds,
+      seriesId,
+      heat: next.kind === "heat" ? Math.max(0, ...heats.map((h) => h.heat ?? 0)) + 1 : undefined,
+      final: next.kind === "final" || undefined,
+      // Only runs on a click; the rule can't tell here.
+      // eslint-disable-next-line react-hooks/purity
+      at: Date.now(),
+      imported: accepted,
+      conflicts,
+    });
+    navigate(`/tournaments/${clientId}`);
+  };
+
+  return (
+    <div className="card space-y-3 p-4">
+      <ol className="flex flex-wrap items-center gap-1.5 text-sm">
+        <Layers size={15} className="mr-1 text-muted" />
+        {[...heats, ...(final ? [final] : [])].map((s) => {
+          const here = s._id === tournament._id || (s.clientId !== undefined && s.clientId === tournament.clientId);
+          return (
+            <li key={s._id}>
+              <a
+                href={`#/tournaments/${s._id}`}
+                className={`chip ${here ? "border-accent bg-accent-soft font-medium" : "hover:border-accent"}`}
+              >
+                {s.status === "completed" && <Check size={12} className="text-accent" />}
+                {s.final ? t("series.final") : t("series.heat", { n: s.heat })}
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="text-sm text-muted">
+        {tournament.final ? t("series.aboutFinal") : t("series.aboutHeat")}
+      </p>
+      {next.kind === "heat" && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm">{t("series.unplayed", { count: next.unplayed })}</span>
+          <button className="btn btn-primary px-4" onClick={() => start()}>
+            <Swords size={16} /> {t("series.startHeat", { n: Math.max(0, ...heats.map((h) => h.heat ?? 0)) + 1 })}
+          </button>
+          {unfinished > 0 && <span className="text-xs text-muted">{t("series.finishHeats", { count: unfinished })}</span>}
+        </div>
+      )}
+      {next.kind === "final" && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm">{t("series.finalReady", { count: next.participantIds.length })}</span>
+          <button className="btn btn-primary px-4" onClick={() => start()}>
+            <Trophy size={16} /> {t("series.startFinal")}
+          </button>
+        </div>
+      )}
+      {next.kind === "wait" && <p className="text-sm">{t("series.finishHeats", { count: unfinished })}</p>}
     </div>
   );
 }

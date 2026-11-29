@@ -198,7 +198,28 @@
     "undo": "Undo",
     "keys": "Keys: ← left · → right · ↓ draw · z undo",
     "questionsLeft_one": "about {{count}} question left",
-    "questionsLeft_other": "about {{count}} questions left"
+    "questionsLeft_other": "about {{count}} questions left",
+    "discard": "Discard",
+    "discardHint": "Not interested any more: mark it discarded and drop it from this tournament",
+    "discarded": "“{{title}}” discarded."
+  },
+  "series": {
+    "heatName": "{{name}} · heat {{n}}",
+    "finalName": "{{name}} · final",
+    "heat": "Heat {{n}}",
+    "final": "Final",
+    "willBeHeats_one": "That's more than one tournament holds, so it will be played in {{count}} heat of about {{size}}, and the top 4 of each go to a final.",
+    "willBeHeats_other": "That's more than one tournament holds, so it will be played in {{count}} heats of about {{size}}, and the top 4 of each go to a final.",
+    "aboutHeat": "One heat of a series: its top 4 go to the final, so the final crowns the same top 4 as one huge tournament would.",
+    "aboutFinal": "The final: the top 4 of every heat, plus anything that hadn't played yet.",
+    "unplayed_one": "{{count}} item hasn't played yet.",
+    "unplayed_other": "{{count}} items haven't played yet.",
+    "startHeat": "Start heat {{n}}",
+    "finishHeats_one": "Finish the heat in progress to unlock the final.",
+    "finishHeats_other": "Finish the {{count}} heats in progress to unlock the final.",
+    "finalReady_one": "Every heat is finished: {{count}} item goes to the final.",
+    "finalReady_other": "Every heat is finished: {{count}} items go to the final.",
+    "startFinal": "Start the final"
   },
   "results": {
     "title": "Final standing",

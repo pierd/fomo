@@ -4,12 +4,14 @@ import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { buildRanking, mergeImported, type Comparison } from "../../../convex/lib/ranking";
+import type { SeriesHeat } from "../../../convex/lib/series";
 import type { Item } from "../types";
 import type { CreateOp, Op } from "./outbox";
 
 export type TournamentData = FunctionReturnType<typeof api.tournaments.get>;
 export type TournamentList = FunctionReturnType<typeof api.tournaments.list>;
 export type Answers = FunctionReturnType<typeof api.duels.answers>;
+export type SeriesData = FunctionReturnType<typeof api.tournaments.series>;
 type ItemId = Id<"items">;
 
 export function playTournament(data: TournamentData, all: Op[], id: string = data.tournament._id): TournamentData {
@@ -50,7 +52,11 @@ export function playTournament(data: TournamentData, all: Op[], id: string = dat
 // A tournament made here that the server doesn't have yet.
 export function localTournament(op: CreateOp, items: Item[]): TournamentData {
   const byId = new Map<string, Item>(items.map((i) => [i._id, i]));
-  const taking = op.participantIds.flatMap((id) => byId.get(id) ?? []);
+  // Discarded items don't play, as in tournaments.get.
+  const taking = op.participantIds.flatMap((id) => {
+    const item = byId.get(id);
+    return item && item.status !== "discarded" ? [item] : [];
+  });
   return {
     tournament: {
       _id: op.clientId as Id<"tournaments">,
@@ -62,6 +68,9 @@ export function localTournament(op: CreateOp, items: Item[]): TournamentData {
       importedFrom: op.importFrom as Id<"tournaments">[],
       importedCount: op.imported.length,
       conflictCount: op.conflicts,
+      seriesId: op.seriesId,
+      heat: op.final ? undefined : op.heat,
+      final: op.final || undefined,
       status: buildRanking<ItemId>(taking.map((i) => i._id), op.imported).isFinished() ? "completed" : "active",
       clientId: op.clientId,
     },
@@ -97,8 +106,41 @@ export function listWithLocal(list: TournamentList, ops: Op[]): TournamentList {
       tagIds: op.tagIds as Id<"tags">[],
       top: [],
       clientId: op.clientId,
+      seriesId: op.seriesId,
+      heat: op.final ? undefined : op.heat,
+      final: op.final || undefined,
     }));
   return [...local.reverse(), ...list];
+}
+
+// A series with the heats (or final) started on this device and not synced
+// yet. `play` gives a tournament as it stands with the answers not sent yet,
+// when the device knows it.
+export function seriesWithLocal(
+  series: SeriesData,
+  seriesId: string,
+  ops: Op[],
+  play: (id: string) => TournamentData | undefined,
+): (SeriesData[number] & SeriesHeat<ItemId>)[] {
+  const local = ops
+    .filter((op): op is CreateOp => op.kind === "create" && op.seriesId === seriesId)
+    .filter((op) => !series.some((t) => t.clientId === op.clientId))
+    .map((op) => ({
+      _id: op.clientId as Id<"tournaments">,
+      clientId: op.clientId,
+      name: op.name,
+      tagIds: op.tagIds as Id<"tags">[],
+      heat: op.final ? undefined : op.heat,
+      final: op.final || undefined,
+      status: "active" as "active" | "completed",
+      participantIds: op.participantIds as ItemId[],
+      standings: undefined as { itemId: ItemId; rank: number }[] | undefined,
+      importedFrom: op.importFrom as Id<"tournaments">[],
+    }));
+  return [...series, ...local].map((t) => {
+    const now = play(t._id);
+    return now ? { ...t, status: now.tournament.status, standings: now.tournament.standings } : t;
+  });
 }
 
 // The pool of answers behind the ranking.

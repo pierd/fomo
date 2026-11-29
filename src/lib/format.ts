@@ -54,3 +54,10 @@ export function formatSpan(days: number) {
   const years = Math.round((days / 365) * 10) / 10;
   return t("span.years", { count: years, n: num(years, 1) });
 }
+
+// Heats and the final of a series share a name: tell them apart.
+export function tournamentName(t: { name: string; heat?: number; final?: boolean }) {
+  if (t.final) return i18n.t("series.finalName", { name: t.name });
+  if (t.heat !== undefined) return i18n.t("series.heatName", { name: t.name, n: t.heat });
+  return t.name;
+}

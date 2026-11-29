@@ -209,7 +209,32 @@
     "keys": "Teclas: ← izquierda · → derecha · ↓ empate · z deshacer",
     "questionsLeft_one": "queda {{count}} pregunta aprox.",
     "questionsLeft_many": "quedan unas {{count}} preguntas",
-    "questionsLeft_other": "quedan unas {{count}} preguntas"
+    "questionsLeft_other": "quedan unas {{count}} preguntas",
+    "discard": "Descartar",
+    "discardHint": "Ya no me interesa: márcalo como descartado y sácalo de este torneo",
+    "discarded": "“{{title}}” descartado."
+  },
+  "series": {
+    "heatName": "{{name}} · grupo {{n}}",
+    "finalName": "{{name}} · final",
+    "heat": "Grupo {{n}}",
+    "final": "Final",
+    "willBeHeats_one": "Es más de lo que cabe en un torneo, así que se jugará en {{count}} grupo de unos {{size}}, y los 4 mejores de cada uno pasan a una final.",
+    "willBeHeats_many": "Es más de lo que cabe en un torneo, así que se jugará en {{count}} grupos de unos {{size}}, y los 4 mejores de cada uno pasan a una final.",
+    "willBeHeats_other": "Es más de lo que cabe en un torneo, así que se jugará en {{count}} grupos de unos {{size}}, y los 4 mejores de cada uno pasan a una final.",
+    "aboutHeat": "Un grupo de una serie: sus 4 mejores pasan a la final, así que la final corona a los mismos 4 mejores que un único torneo enorme.",
+    "aboutFinal": "La final: los 4 mejores de cada grupo, más lo que aún no había jugado.",
+    "unplayed_one": "{{count}} elemento aún no ha jugado.",
+    "unplayed_many": "{{count}} elementos aún no han jugado.",
+    "unplayed_other": "{{count}} elementos aún no han jugado.",
+    "startHeat": "Empezar grupo {{n}}",
+    "finishHeats_one": "Termina el grupo en curso para desbloquear la final.",
+    "finishHeats_many": "Termina los {{count}} grupos en curso para desbloquear la final.",
+    "finishHeats_other": "Termina los {{count}} grupos en curso para desbloquear la final.",
+    "finalReady_one": "Todos los grupos han terminado: {{count}} elemento pasa a la final.",
+    "finalReady_many": "Todos los grupos han terminado: {{count}} elementos pasan a la final.",
+    "finalReady_other": "Todos los grupos han terminado: {{count}} elementos pasan a la final.",
+    "startFinal": "Empezar la final"
   },
   "results": {
     "title": "Clasificación final",

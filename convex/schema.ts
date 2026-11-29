@@ -87,9 +87,16 @@ export default defineSchema({
     // Made on the device, possibly offline (convex/sync.ts): recognizes a
     // change that is sent again. Same in duels and comparisons.
     clientId: v.optional(v.string()),
+    // One of a series of heats and their final, for more items than a
+    // tournament holds (convex/lib/series.ts). All share the same name.
+    seriesId: v.optional(v.string()),
+    // Which heat, from 1; absent on the final.
+    heat: v.optional(v.number()),
+    final: v.optional(v.boolean()),
   })
     .index("by_userId", ["userId"])
-    .index("by_userId_and_clientId", ["userId", "clientId"]),
+    .index("by_userId_and_clientId", ["userId", "clientId"])
+    .index("by_userId_and_seriesId", ["userId", "seriesId"]),
 
   // Answers given outside tournaments, to improve the global ranking.
   duels: defineTable({
