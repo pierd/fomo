@@ -13,7 +13,7 @@
   "dependencies": {
     "@auth/core": "^0.41.3",
     "@convex-dev/ai-sdk-provider": "^0.3.0",
-    "@convex-dev/auth": "^0.0.95",
+    "@convex-dev/auth": "^0.0.99",
     "@tailwindcss/vite": "^4.3.5",
     "ai": "^7.0.180",
     "convex": "^1.51.0",
