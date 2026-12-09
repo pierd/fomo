@@ -92,6 +92,7 @@
   },
   "item": {
     "by": "by {{creator}}",
+    "actions": "More actions",
     "edit": "Edit",
     "editNamed": "Edit {{title}}",
     "markDone": "Mark as done",

@@ -98,6 +98,7 @@
   },
   "item": {
     "by": "{{creator}}",
+    "actions": "Więcej akcji",
     "edit": "Edytuj",
     "editNamed": "Edytuj {{title}}",
     "markDone": "Oznacz jako ukończone",

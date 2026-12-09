@@ -104,7 +104,7 @@ function Contender({
 }) {
   return (
     <button
-      className="card group flex flex-col items-center gap-3 p-3 text-center transition-all hover:-translate-y-0.5 hover:border-accent hover:shadow-md sm:p-5"
+      className="card group flex min-w-0 flex-col items-center gap-3 p-3 text-center [overflow-wrap:anywhere] transition-all hover:-translate-y-0.5 hover:border-accent hover:shadow-md sm:p-5"
       onClick={onPick}
     >
       <Cover item={item} className="aspect-[2/3] w-full max-w-40" />
